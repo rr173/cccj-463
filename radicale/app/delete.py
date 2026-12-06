@@ -66,6 +66,10 @@ class ApplicationPartDelete(ApplicationBase):
                 return httputils.NOT_FOUND
             if not access.check("w", item):
                 return httputils.NOT_ALLOWED
+            if self._meetings.item_is_protected(item):
+                logger.info("Refused DELETE of %r: it holds managed meeting "
+                            "resources", path)
+                return self._meeting_write_refusal()
             if_match = environ.get("HTTP_IF_MATCH", "*")
             if if_match not in ("*", item.etag):
                 # ETag precondition not verified, do not delete item

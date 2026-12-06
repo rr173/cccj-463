@@ -35,6 +35,10 @@ class ApplicationPartMkcalendar(ApplicationBase):
     def do_MKCALENDAR(self, environ: types.WSGIEnviron, base_prefix: str,
                       path: str, user: str, remote_host: str, remote_useragent: str) -> types.WSGIResponse:
         """Manage MKCALENDAR request."""
+        if self._meetings.path_is_reserved(path):
+            logger.info("Refused MKCALENDAR on reserved meeting address %r",
+                        path)
+            return self._meeting_write_refusal()
         if "w" not in self._rights.authorization(user, path):
             return httputils.NOT_ALLOWED
         try:
@@ -70,6 +74,10 @@ class ApplicationPartMkcalendar(ApplicationBase):
             if (not isinstance(parent_item, storage.BaseCollection) or
                     parent_item.tag):
                 return httputils.FORBIDDEN
+            if self._meetings.collection_is_protected(parent_item):
+                logger.info("Refused MKCALENDAR below %r: it holds managed "
+                            "meeting resources", parent_path)
+                return self._meeting_write_refusal()
             try:
                 self._storage.create_collection(path, props=props)
             except ValueError as e:

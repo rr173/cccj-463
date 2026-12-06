@@ -25,6 +25,7 @@ from typing import Optional
 from radicale import (auth, config, hook, httputils, pathutils, rights,
                       storage, types, utils, web, xmlutils)
 from radicale.log import logger
+from radicale.meetings import MeetingManager
 
 # HACK: https://github.com/tiran/defusedxml/issues/54
 import defusedxml.ElementTree as DefusedET  # isort:skip
@@ -44,6 +45,7 @@ class ApplicationBase:
     _permit_overwrite_collection: bool
     _strict_preconditions: bool
     _hook: hook.BaseHook
+    _meetings: MeetingManager
 
     def __init__(self, configuration: config.Configuration) -> None:
         self.configuration = configuration
@@ -56,6 +58,7 @@ class ApplicationBase:
         self._response_content_on_debug = configuration.get("logging", "response_content_on_debug")
         self._request_content_on_debug = configuration.get("logging", "request_content_on_debug")
         self._hook = hook.load(configuration)
+        self._meetings = MeetingManager(configuration, self._storage)
 
     def _read_xml_request_body(self, environ: types.WSGIEnviron
                                ) -> Optional[ET.Element]:
@@ -95,6 +98,10 @@ class ApplicationBase:
         headers = {"Content-Type": "text/xml; charset=%s" % self._encoding}
         content = self._xml_response(xmlutils.webdav_error(human_tag))
         return status, headers, content, None
+
+    def _meeting_write_refusal(self) -> types.WSGIResponse:
+        """Refuse a direct write to a server-managed meeting resource."""
+        return self._webdav_error_response(403, "RADICALE:meeting-managed")
 
 
 class Access:

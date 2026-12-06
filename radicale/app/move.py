@@ -80,6 +80,11 @@ class ApplicationPartMove(ApplicationBase):
             if (not access.check("w", item) or
                     not to_access.check("w", item)):
                 return httputils.NOT_ALLOWED
+            if (self._meetings.item_is_protected(item) or
+                    self._meetings.destination_is_protected(to_path)):
+                logger.info("Refused MOVE %r -> %r: managed meeting "
+                            "resources cannot be moved", path, to_path)
+                return self._meeting_write_refusal()
             if isinstance(item, storage.BaseCollection):
                 # TODO: support moving collections
                 return httputils.METHOD_NOT_ALLOWED

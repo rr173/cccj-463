@@ -35,6 +35,9 @@ class ApplicationPartMkcol(ApplicationBase):
     def do_MKCOL(self, environ: types.WSGIEnviron, base_prefix: str,
                  path: str, user: str, remote_host: str, remote_useragent: str) -> types.WSGIResponse:
         """Manage MKCOL request."""
+        if self._meetings.path_is_reserved(path):
+            logger.info("Refused MKCOL on reserved meeting address %r", path)
+            return self._meeting_write_refusal()
         permissions = self._rights.authorization(user, path)
         if not rights.intersect(permissions, "Ww"):
             return httputils.NOT_ALLOWED
@@ -74,6 +77,10 @@ class ApplicationPartMkcol(ApplicationBase):
             if (not isinstance(parent_item, storage.BaseCollection) or
                     parent_item.tag):
                 return httputils.FORBIDDEN
+            if self._meetings.collection_is_protected(parent_item):
+                logger.info("Refused MKCOL below %r: it holds managed "
+                            "meeting resources", parent_path)
+                return self._meeting_write_refusal()
             try:
                 self._storage.create_collection(path, props=props)
             except ValueError as e:

@@ -41,7 +41,6 @@ from radicale.log import logger
 
 MIMETYPE_TAGS: Mapping[str, str] = {value: key for key, value in
                                     xmlutils.MIMETYPES.items()}
-
 PRODID = u"-//Radicale//NONSGML Version " + utils.package_version("radicale") + "//EN"
 
 
@@ -192,6 +191,11 @@ class ApplicationPartPut(ApplicationBase):
         except socket.timeout:
             logger.debug("Client timed out", exc_info=True)
             return httputils.REQUEST_TIMEOUT
+        if (self._meetings.content_has_meeting_marker(content or "") or
+                self._meetings.path_is_reserved(path)):
+            logger.info("Refused PUT on %r: meeting resources are managed "
+                        "through the meeting endpoint", path)
+            return self._meeting_write_refusal()
         # Prepare before locking
         content_type = environ.get("CONTENT_TYPE", "").split(";",
                                                              maxsplit=1)[0]
@@ -217,6 +221,10 @@ class ApplicationPartPut(ApplicationBase):
 
         with self._storage.acquire_lock("w", user, path=path, request="PUT"):
             item = next(iter(self._storage.discover(path)), None)
+            if item is not None and self._meetings.item_is_protected(item):
+                logger.info("Refused PUT on protected meeting resource %r",
+                            path)
+                return self._meeting_write_refusal()
             parent_item = next(iter(
                 self._storage.discover(access.parent_path)), None)
             if not isinstance(parent_item, storage.BaseCollection):
@@ -232,6 +240,11 @@ class ApplicationPartPut(ApplicationBase):
                 tag = parent_item.tag
 
             if write_whole_collection:
+                if (self._meetings.collection_is_protected(parent_item) or
+                        self._meetings.path_is_reserved(path)):
+                    logger.info("Refused collection overwrite of %r: it holds "
+                                "managed meeting resources", path)
+                    return self._meeting_write_refusal()
                 if ("w" if tag else "W") not in access.permissions:
                     if not parent_item.tag:
                         logger.warning("Not a collection (check .Radicale.props): %r", parent_item.path)

@@ -1668,6 +1668,47 @@ semantics and a reproducible HTTP acceptance script.
 
 Default: no federated calendars.
 
+#### [meetings]
+
+Server-side meeting invitations between configured local accounts.  The
+option `calendars` is a JSON object that maps every participating account
+to an existing local `multifilesystem` `VCALENDAR` collection path.  Meetings
+only involve these accounts and single UTC start/end instants.  Each
+meeting is stored once on the server and mirrored as an ordinary `VEVENT`
+in the organizer's calendar and in the calendars of every pending or
+accepted attendee.  Attendee copies contain only that attendee's own
+participation status.
+
+Example:
+
+```ini
+[meetings]
+calendars = {
+  "alice": "alice/calendar",
+  "bob": "bob/calendar",
+  "carol": "carol/calendar",
+  "dave": "dave/calendar"
+}
+state_folder = /var/lib/radicale/meetings
+```
+
+The account names must match the login names produced by the configured
+authentication backend.  Calendar paths are logical Radicale collection
+paths (the same values used by the storage and rights backends) and must
+already exist.  A request naming an account that is not configured, or an
+account whose calendar is missing or not a `VCALENDAR`, is rejected as a
+whole.
+
+Meeting state, attendee answers and the corresponding calendar copies are
+written through a write-ahead journal before the change becomes visible.
+After an interrupted update and restart, Radicale replays the journal, so
+the operation is either completely applied or not applied at all.
+
+See [Meeting invitations](docs/meetings.md) for the HTTP interface, the
+attendance/version rules and a reproducible HTTP acceptance script.
+
+Default: no meeting calendars configured.
+
 #### [web]
 
 ##### type

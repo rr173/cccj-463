@@ -37,7 +37,7 @@ import random
 import time
 import zlib
 from http import client
-from typing import Iterable, List, Mapping, Tuple, Union
+from typing import Callable, Iterable, List, Mapping, Optional, Tuple, Union
 
 from radicale import config, httputils, log, pathutils, types, utils
 from radicale.app.base import ApplicationBase
@@ -45,6 +45,7 @@ from radicale.app.delete import ApplicationPartDelete
 from radicale.app.federation import ApplicationPartFederation
 from radicale.app.get import ApplicationPartGet
 from radicale.app.head import ApplicationPartHead
+from radicale.app.meetings import ApplicationPartMeetings
 from radicale.app.mkcalendar import ApplicationPartMkcalendar
 from radicale.app.mkcol import ApplicationPartMkcol
 from radicale.app.move import ApplicationPartMove
@@ -70,7 +71,8 @@ class Application(ApplicationPartDelete, ApplicationPartHead,
                   ApplicationPartOptions, ApplicationPartPropfind,
                   ApplicationPartProppatch, ApplicationPartPost,
                   ApplicationPartPut, ApplicationPartReport,
-                  ApplicationPartFederation, ApplicationBase):
+                  ApplicationPartFederation, ApplicationPartMeetings,
+                  ApplicationBase):
     """WSGI application."""
 
     _mask_passwords: bool
@@ -435,8 +437,11 @@ class Application(ApplicationPartDelete, ApplicationPartHead,
         # Route configured independent federation addresses before the
         # ordinary storage dispatch.  The federation adapter enforces its
         # own read-only methods and per-user source visibility.
+        function: Optional[Callable[..., types.WSGIResponse]]
         if self._federation.match(path) is not None:
             function = self.handle_federation
+        elif self._meetings.match(path):
+            function = self.handle_meetings
         else:
             # Get function corresponding to method
             function = getattr(self, "do_%s" % request_method, None)

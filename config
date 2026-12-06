@@ -423,3 +423,22 @@ calendars = []
 # When returning a free-busy report, limit the number of returned
 # occurences per event to prevent DoS attacks.
 #max_freebusy_occurrence = 10000
+
+
+[meetings]
+
+# Server-side meeting invitations.  The value is a JSON object mapping every
+# participating account to an existing local VCALENDAR collection path.
+# Accounts not listed here cannot organize, join or answer meetings.  Every
+# account needs its own calendar; a calendar shared by several accounts is
+# ignored with a warning.
+#
+#calendars = {
+#  "alice": "alice/calendar",
+#  "bob": "bob/calendar",
+#  "carol": "carol/calendar"
+#}
+#
+# Folder for persisted meeting state and recovery journals.
+# Default: <storage.filesystem_folder>/.Radicale.meetings
+#state_folder =

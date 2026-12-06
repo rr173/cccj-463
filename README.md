@@ -15,6 +15,9 @@ Radicale is a small but powerful CalDAV (calendars, to-do lists) and CardDAV
 * Stores all data on the file system in a simple folder structure.
 * Can expose read-only [federated calendars](docs/federation.md) that merge
   ordered local calendars by UID with per-user rights and persistent sync.
+* Can host [meeting invitations](docs/meetings.md) between configured local
+  accounts with versioned replies, reschedules and crash-safe calendar
+  copies.
 * Can be extended with plugins.
 * Is GPLv3-licensed free software.
 

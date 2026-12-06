@@ -13,6 +13,7 @@
 * Extend: add a check whether bcrypt version is compatible with passlib(libpass) version (requires "packaging")
 * Improve: autodetection of hashes in htpasswd (SHA256/SHA512 "rounds" are now supported)
 * Add: read-only `[federation]` calendars that merge ordered local `VCALENDAR` sources by UID, evaluate per-user rights, preserve full recurring resources and provide persistent user/calendar-scoped sync tokens
+* Add: `[meetings]` server-side meeting invitations between configured local accounts, with versioned reschedule/reply rules, client-readable `VEVENT` copies, protected CalDAV writes and crash-safe journaled commits
 
 ## 3.5.10
 * Improve: logging of broken calendar items during PUT
