@@ -37,7 +37,7 @@ from configparser import RawConfigParser
 from typing import (Any, Callable, ClassVar, Iterable, List, Optional,
                     Sequence, Tuple, TypeVar, Union)
 
-from radicale import auth, hook, rights, storage, types, web
+from radicale import auth, hook, pathutils, rights, storage, types, web
 from radicale.hook import email
 from radicale.item import check_and_sanitize_props
 
@@ -145,6 +145,121 @@ def json_str(value: Any) -> dict:
         checked_props = check_and_sanitize_props(props)
         ret[name_coll] = checked_props
     return ret
+
+
+def federation_calendars(value: Any) -> List[dict]:
+    """Parse the ordered federated-calendar configuration.
+
+    The value is a JSON list of mappings.  Each mapping contains the
+    independent CalDAV ``path`` and an ordered list of local collection
+    ``sources``.  ``id`` is the stable identity used for sync credentials;
+    it defaults to the path without leading and trailing slashes.
+
+    """
+    if isinstance(value, str):
+        raw_value = value.strip()
+        if not raw_value:
+            return []
+        try:
+            raw_calendars = json.loads(raw_value)
+        except json.JSONDecodeError as e:
+            raise ValueError("federation.calendars must be a JSON list: %s" %
+                             e) from e
+    else:
+        raw_calendars = value
+    if not isinstance(raw_calendars, list):
+        raise ValueError("federation.calendars must be a JSON list")
+
+    calendars: List[dict] = []
+    seen_ids = set()
+    seen_paths = set()
+    for index, raw_calendar in enumerate(raw_calendars):
+        if not isinstance(raw_calendar, dict):
+            raise ValueError(
+                "federation.calendars[%d] must be a JSON object" % index)
+        raw_path = (raw_calendar.get("path") or raw_calendar.get("address")
+                    or raw_calendar.get("url"))
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            raise ValueError(
+                "federation.calendars[%d].path is required" % index)
+        if not raw_path.startswith("/"):
+            raise ValueError(
+                "federation.calendars[%d].path must be an absolute URL path" %
+                index)
+        path = pathutils.sanitize_path(raw_path)
+        key = path.strip("/")
+        if not key:
+            raise ValueError(
+                "federation.calendars[%d].path must not be the server root" %
+                index)
+        # Use the internal stripped collection identity for configuration
+        # identity and sync scope; protocol responses add the trailing slash.
+        path = pathutils.unstrip_path(key, False)
+        if key in seen_paths:
+            raise ValueError("Duplicate federation calendar path: %r" % path)
+        seen_paths.add(key)
+
+        calendar_id = str(raw_calendar.get("id") or
+                          raw_calendar.get("name") or key.replace("/", "-"))
+        if not calendar_id or "/" in calendar_id or calendar_id in (
+                ".", ".."):
+            raise ValueError(
+                "federation.calendars[%d].id is invalid: %r" %
+                (index, calendar_id))
+        if calendar_id in seen_ids:
+            raise ValueError("Duplicate federation calendar id: %r" %
+                             calendar_id)
+        seen_ids.add(calendar_id)
+
+        raw_sources = raw_calendar.get("sources", [])
+        if isinstance(raw_sources, str):
+            raw_sources = [part.strip() for part in
+                           raw_sources.split(",") if part.strip()]
+        if not isinstance(raw_sources, list):
+            raise ValueError(
+                "federation.calendars[%d].sources must be a list" % index)
+        sources: List[str] = []
+        seen_source_keys = set()
+        for source_index, raw_source in enumerate(raw_sources):
+            if not isinstance(raw_source, str) or not raw_source.strip():
+                raise ValueError(
+                    "federation.calendars[%d].sources[%d] is invalid" %
+                    (index, source_index))
+            if not raw_source.startswith("/"):
+                raise ValueError(
+                    "federation.calendars[%d].sources[%d] must be an "
+                    "absolute Radicale collection path" %
+                    (index, source_index))
+            source_path = pathutils.sanitize_path(raw_source)
+            source_key = source_path.strip("/")
+            if not source_key:
+                raise ValueError(
+                    "federation.calendars[%d].sources[%d] must not be root" %
+                    (index, source_index))
+            if source_key == key or source_key.startswith(key + "/"):
+                raise ValueError(
+                    "Federation calendar %r cannot include itself or a "
+                    "child path as source" % path)
+            if source_key in seen_source_keys:
+                raise ValueError(
+                    "Duplicate source %r in federation calendar %r" %
+                    (source_path, path))
+            seen_source_keys.add(source_key)
+            sources.append(source_key)
+        if not sources:
+            raise ValueError(
+                "federation.calendars[%d] must define at least one source" %
+                index)
+
+        displayname = str(raw_calendar.get("displayname") or calendar_id)
+        calendars.append({
+            "id": calendar_id,
+            "path": path,
+            "key": key,
+            "displayname": displayname,
+            "sources": sources,
+        })
+    return calendars
 
 
 INTERNAL_OPTIONS: Sequence[str] = ("_allow_extra",)
@@ -454,6 +569,22 @@ DEFAULT_CONFIG_SCHEMA: types.CONFIG_SCHEMA = OrderedDict([
             "value": "",
             "help": "predefined user collections",
             "type": json_str})])),
+    ("federation", OrderedDict([
+        ("calendars", {
+            "value": "",
+            "help": "JSON list of read-only federated calendars with "
+                    "independent paths and ordered local source paths",
+            "type": federation_calendars}),
+        ("sync_token_age", {
+            "value": "2592000",  # 30 days
+            "help": "maximum age in seconds of persisted federation sync "
+                    "credentials",
+            "type": positive_int}),
+        ("state_folder", {
+            "value": "",
+            "help": "folder for persisted federation sync credentials "
+                    "(empty: <storage.filesystem_folder>/.Radicale.federation)",
+            "type": filepath})])),
     ("hook", OrderedDict([
         ("type", {
             "value": "none",

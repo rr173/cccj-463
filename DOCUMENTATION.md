@@ -1630,6 +1630,44 @@ Example:
 ```
 Default: (unset)
 
+#### [federation]
+
+Read-only federated calendars merge ordered local `multifilesystem`
+calendar paths for the current user.  Each entry defines an independent
+CalDAV `path`, a stable `id`, an optional `displayname`, and an ordered
+`sources` list of local collection paths.  Only readable `VEVENT`
+resources are merged; for equal UIDs the highest-priority readable source
+wins and the complete resource (including recurrence, exceptions and
+time zones) is served from a stable federated UID address.
+
+Example:
+
+```ini
+[federation]
+calendars = [
+  {
+    "id": "theatre",
+    "path": "/federation/theatre",
+    "displayname": "Theatre Combined Calendar",
+    "sources": ["/teams/stage", "/teams/rehearsal", "/teams/lighting"]
+  }
+]
+sync_token_age = 2592000
+state_folder = /var/lib/radicale/federation
+```
+
+The federated path and all sources are evaluated with the configured
+authentication and rights backend.  The virtual endpoint supports
+`PROPFIND`, `REPORT`, `GET` and `HEAD`; writes and moves through it are
+refused.  Persisted sync credentials are scoped to the user and federated
+calendar and remain usable across restarts and source configuration
+changes until expiry.
+
+See [Federated calendars](docs/federation.md) for rights examples, sync
+semantics and a reproducible HTTP acceptance script.
+
+Default: no federated calendars.
+
 #### [web]
 
 ##### type

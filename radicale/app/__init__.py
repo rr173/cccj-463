@@ -42,6 +42,7 @@ from typing import Iterable, List, Mapping, Tuple, Union
 from radicale import config, httputils, log, pathutils, types, utils
 from radicale.app.base import ApplicationBase
 from radicale.app.delete import ApplicationPartDelete
+from radicale.app.federation import ApplicationPartFederation
 from radicale.app.get import ApplicationPartGet
 from radicale.app.head import ApplicationPartHead
 from radicale.app.mkcalendar import ApplicationPartMkcalendar
@@ -54,6 +55,7 @@ from radicale.app.proppatch import ApplicationPartProppatch
 from radicale.app.put import ApplicationPartPut
 from radicale.app.report import ApplicationPartReport
 from radicale.auth import AuthContext
+from radicale.federation import FederationManager
 from radicale.log import logger
 
 # Combination of types.WSGIStartResponse and WSGI application return value
@@ -67,7 +69,8 @@ class Application(ApplicationPartDelete, ApplicationPartHead,
                   ApplicationPartMkcol, ApplicationPartMove,
                   ApplicationPartOptions, ApplicationPartPropfind,
                   ApplicationPartProppatch, ApplicationPartPost,
-                  ApplicationPartPut, ApplicationPartReport, ApplicationBase):
+                  ApplicationPartPut, ApplicationPartReport,
+                  ApplicationPartFederation, ApplicationBase):
     """WSGI application."""
 
     _mask_passwords: bool
@@ -96,6 +99,8 @@ class Application(ApplicationPartDelete, ApplicationPartHead,
 
         """
         super().__init__(configuration)
+        self._federation = FederationManager(
+            configuration, self._storage, self._rights)
         self._mask_passwords = configuration.get("logging", "mask_passwords")
         self._max_content_length = configuration.get("server", "max_content_length")
         self._max_resource_size = configuration.get("server", "max_resource_size")
@@ -427,10 +432,16 @@ class Application(ApplicationPartDelete, ApplicationPartHead,
                 else:
                     logger.debug("Called by reverse proxy, cannot remove base prefix %r from path: %r as not matching", base_prefix, path)
 
-        # Get function corresponding to method
-        function = getattr(self, "do_%s" % request_method, None)
-        if not function:
-            return response(*httputils.METHOD_NOT_ALLOWED)
+        # Route configured independent federation addresses before the
+        # ordinary storage dispatch.  The federation adapter enforces its
+        # own read-only methods and per-user source visibility.
+        if self._federation.match(path) is not None:
+            function = self.handle_federation
+        else:
+            # Get function corresponding to method
+            function = getattr(self, "do_%s" % request_method, None)
+            if not function:
+                return response(*httputils.METHOD_NOT_ALLOWED)
 
         # Redirect all "…/.well-known/{caldav,carddav}" paths to "/".
         # This shouldn't be necessary but some clients like TbSync require it.

@@ -283,6 +283,41 @@
 #predefined_collections =
 
 
+[federation]
+
+# Read-only federated calendars.  The value is a JSON list.  Each entry has:
+#   id        stable identity used by persisted sync credentials
+#   path      independent CalDAV address served by Radicale
+#   displayname  optional calendar display name
+#   sources   ordered local Radicale calendar paths, highest priority first
+#
+# Only readable VCALENDAR collections and their VEVENT resources are merged.
+# For equal UIDs the first source that the current user may read wins.
+# The federated path itself is checked with the configured rights backend.
+#
+#calendars = [
+#  {
+#    "id": "theatre",
+#    "path": "/federation/theatre",
+#    "displayname": "Theatre Combined Rehearsal Calendar",
+#    "sources": [
+#      "/teams/stage",
+#      "/teams/rehearsal",
+#      "/teams/lighting"
+#    ]
+#  }
+#]
+calendars = []
+
+# How long a persisted federation sync credential remains usable after the
+# server restarts, in seconds.  Default: 2592000 (30 days).
+#sync_token_age = 2592000
+
+# Directory for per-user federation sync cursors.
+# Default: <storage.filesystem_folder>/.Radicale.federation
+#state_folder =
+
+
 [web]
 
 # Web interface backend
