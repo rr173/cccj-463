@@ -444,6 +444,25 @@ calendars = []
 #state_folder =
 
 
+[venue]
+
+# Theatre rehearsal-room booking and maintenance coordination.  The value is
+# a JSON object mapping stable room IDs to dedicated existing local VCALENDAR
+# collection paths (one calendar per rehearsal room).  Booking events are
+# server-managed; stage staff may write ordinary maintenance VEVENTs through
+# CalDAV PUT/MOVE/DELETE.
+#
+#rooms = {
+#  "rehearsal-a": "venue/room-a",
+#  "rehearsal-b": "venue/room-b",
+#  "rehearsal-c": "venue/room-c"
+#}
+#
+# Folder for persisted venue reservations and recovery journals.
+# Default: <storage.filesystem_folder>/.Radicale.venue
+#state_folder =
+
+
 [reminders]
 
 # Server-side reminder lists.  The value is a JSON object mapping every

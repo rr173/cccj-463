@@ -63,6 +63,10 @@ class ApplicationPartMkcalendar(ApplicationBase):
         # timezone = props.get("C:calendar-timezone")
         with self._storage.acquire_lock("w", user, path=path, request="MKCALENDAR"):
             item = next(iter(self._storage.discover(path)), None)
+            if item is not None and self._venue.is_venue_calendar_path(path):
+                logger.info("Refused MKCALENDAR on existing venue calendar %r",
+                            path)
+                return self._venue_write_refusal()
             if item:
                 return self._webdav_error_response(
                     client.CONFLICT, "D:resource-must-be-null")

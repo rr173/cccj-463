@@ -67,6 +67,10 @@ class ApplicationPartMkcol(ApplicationBase):
             return httputils.NOT_ALLOWED
         with self._storage.acquire_lock("w", user, path=path, request="MKCOL"):
             item = next(iter(self._storage.discover(path)), None)
+            if item is not None and self._venue.is_venue_calendar_path(path):
+                logger.info("Refused MKCOL on existing venue calendar %r",
+                            path)
+                return self._venue_write_refusal()
             if item:
                 return httputils.METHOD_NOT_ALLOWED
             parent_path = pathutils.unstrip_path(

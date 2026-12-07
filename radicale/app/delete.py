@@ -26,6 +26,7 @@ from radicale import httputils, storage, types, xmlutils
 from radicale.app.base import Access, ApplicationBase
 from radicale.hook import HookNotificationItem, HookNotificationItemTypes
 from radicale.log import logger
+from radicale.venue import VenueError
 
 
 def xml_delete(base_prefix: str, path: str, collection: storage.BaseCollection,
@@ -70,10 +71,22 @@ class ApplicationPartDelete(ApplicationBase):
                 logger.info("Refused DELETE of %r: it holds managed meeting "
                             "resources", path)
                 return self._meeting_write_refusal()
+            if self._venue.item_is_protected(item):
+                logger.info("Refused DELETE of venue-managed resource %r",
+                            path)
+                return self._venue_write_refusal()
             if_match = environ.get("HTTP_IF_MATCH", "*")
             if if_match not in ("*", item.etag):
                 # ETag precondition not verified, do not delete item
                 return httputils.PRECONDITION_FAILED
+            venue_preview = None
+            if (not isinstance(item, storage.BaseCollection) and
+                    self._venue.room_for_path(path) is not None):
+                try:
+                    venue_preview = self._venue.preview_delete(path, item)
+                except VenueError as e:
+                    logger.info("Refused venue DELETE %r: %s", path, e)
+                    return self._venue_caldav_error(e)
             hook_notification_item_list = []
             if isinstance(item, storage.BaseCollection):
                 if self._permit_delete_collection:
@@ -111,6 +124,20 @@ class ApplicationPartDelete(ApplicationBase):
                 )
                 xml_answer = xml_delete(
                     base_prefix, path, item.collection, item.href)
+            if venue_preview is not None:
+                try:
+                    self._venue.commit_maintenance_change()
+                except VenueError as venue_error:
+                    logger.error(
+                        "Venue rearrangement failed after DELETE %r; "
+                        "restoring maintenance entry", path, exc_info=True)
+                    try:
+                        self._venue.restore_deleted_item(item)
+                    except Exception:
+                        logger.error(
+                            "Failed to restore venue DELETE %r", path,
+                            exc_info=True)
+                    return self._venue_caldav_error(venue_error)
             self._reminders.sync_after_change(path)
             for notification_item in hook_notification_item_list:
                 self._hook.notify(notification_item)

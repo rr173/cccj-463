@@ -198,6 +198,49 @@ def meeting_calendars(value: Any) -> Dict[str, str]:
     return _account_calendar_map(value, "meetings.calendars")
 
 
+def venue_rooms(value: Any) -> Dict[str, str]:
+    """Parse the room ID -> dedicated local VCALENDAR path map."""
+    if not value:
+        return {}
+    if isinstance(value, str):
+        try:
+            raw = json.loads(value)
+        except json.JSONDecodeError as e:
+            raise ValueError("venue.rooms must be a JSON object: %s" % e) \
+                from e
+    else:
+        raw = value
+    if not isinstance(raw, dict):
+        raise ValueError("venue.rooms must be a JSON object")
+    rooms: Dict[str, str] = {}
+    seen_paths = set()
+    for room_id, calendar in raw.items():
+        if not isinstance(room_id, str) or not room_id.strip():
+            raise ValueError("venue.rooms room ID must be a name")
+        room_id = room_id.strip()
+        if "/" in room_id or room_id in (".", "..") or \
+                not pathutils.is_safe_path_component(room_id):
+            raise ValueError("venue.rooms room ID is unsafe: %r" % room_id)
+        if room_id in rooms:
+            raise ValueError("Duplicate venue room ID: %r" % room_id)
+        if not isinstance(calendar, str) or not calendar.strip():
+            raise ValueError(
+                "venue.rooms path for %r must be a collection path" % room_id)
+        path = pathutils.sanitize_path(calendar.strip())
+        key = pathutils.strip_path(path)
+        if not key or "/" not in key:
+            raise ValueError(
+                "venue.rooms path for %r must be a collection path below a "
+                "principal: %r" % (room_id, calendar))
+        if key in seen_paths:
+            raise ValueError(
+                "Duplicate venue calendar path for room %r: %r" %
+                (room_id, key))
+        seen_paths.add(key)
+        rooms[room_id] = key
+    return rooms
+
+
 def reminder_calendars(value: Any) -> Dict[str, str]:
     """Parse the account -> local calendar map for reminder lists.
 
@@ -833,6 +876,18 @@ This is an automated message. Please do not reply.""",
             "value": "",
             "help": "folder for persisted meeting state and journals "
                     "(empty: <storage.filesystem_folder>/.Radicale.meetings)",
+            "type": filepath})])),
+    ("venue", OrderedDict([
+        ("rooms", {
+            "value": "",
+            "help": "JSON object mapping rehearsal room IDs to dedicated "
+                    "existing local VCALENDAR collection paths",
+            "type": venue_rooms}),
+        ("state_folder", {
+            "value": "",
+            "help": "folder for persisted venue reservations and recovery "
+                    "journals (empty: "
+                    "<storage.filesystem_folder>/.Radicale.venue)",
             "type": filepath})])),
     ("reminders", OrderedDict([
         ("calendars", {

@@ -27,6 +27,7 @@ from radicale import (auth, config, hook, httputils, pathutils, rights,
 from radicale.log import logger
 from radicale.meetings import MeetingManager
 from radicale.reminders import ReminderManager
+from radicale.venue import VenueError, VenueManager
 
 # HACK: https://github.com/tiran/defusedxml/issues/54
 import defusedxml.ElementTree as DefusedET  # isort:skip
@@ -48,6 +49,7 @@ class ApplicationBase:
     _hook: hook.BaseHook
     _meetings: MeetingManager
     _reminders: ReminderManager
+    _venue: VenueManager
 
     def __init__(self, configuration: config.Configuration) -> None:
         self.configuration = configuration
@@ -62,6 +64,7 @@ class ApplicationBase:
         self._hook = hook.load(configuration)
         self._meetings = MeetingManager(configuration, self._storage)
         self._reminders = ReminderManager(configuration, self._storage)
+        self._venue = VenueManager(configuration, self._storage)
 
     def _read_xml_request_body(self, environ: types.WSGIEnviron
                                ) -> Optional[ET.Element]:
@@ -105,6 +108,15 @@ class ApplicationBase:
     def _meeting_write_refusal(self) -> types.WSGIResponse:
         """Refuse a direct write to a server-managed meeting resource."""
         return self._webdav_error_response(403, "RADICALE:meeting-managed")
+
+    def _venue_write_refusal(self) -> types.WSGIResponse:
+        """Refuse a direct write to a server-managed venue reservation."""
+        return self._webdav_error_response(403, "RADICALE:venue-managed")
+
+    def _venue_caldav_error(self, error: VenueError) -> types.WSGIResponse:
+        """Map a venue domain error to a CalDAV XML error response."""
+        return self._webdav_error_response(
+            error.status, "RADICALE:%s" % error.tag)
 
 
 class Access:

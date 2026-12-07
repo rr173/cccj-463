@@ -15,6 +15,7 @@
 * Add: read-only `[federation]` calendars that merge ordered local `VCALENDAR` sources by UID, evaluate per-user rights, preserve full recurring resources and provide persistent user/calendar-scoped sync tokens
 * Add: `[meetings]` server-side meeting invitations between configured local accounts, with versioned reschedule/reply rules, client-readable `VEVENT` copies, protected CalDAV writes and crash-safe journaled commits
 * Add: `[reminders]` server-side reminder lists derived from single `DISPLAY` `VALARM`s in ordinary `VEVENT`s, with per-occurrence acknowledge/snooze lifecycles shared between an account's devices, generation-scoped operation tokens and restart-safe reconciliation with the calendar content
+* Add: `[venue]` theatre rehearsal-room group reservations across dedicated multifilesystem calendars, idempotent request IDs, first-fit preference assignment, CalDAV maintenance-driven minimum-move reassignment with preference-rank tie breaking, protected service-managed booking events, incremental sync support and journaled crash recovery
 
 ## 3.5.10
 * Improve: logging of broken calendar items during PUT

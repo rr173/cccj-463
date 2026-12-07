@@ -26,7 +26,9 @@ from urllib.parse import urlparse
 
 from radicale import httputils, pathutils, storage, types
 from radicale.app.base import Access, ApplicationBase
+from radicale.item import Item
 from radicale.log import logger
+from radicale.venue import VenueError
 
 
 def get_server_netloc(environ: types.WSGIEnviron, force_port: bool = False):
@@ -85,6 +87,11 @@ class ApplicationPartMove(ApplicationBase):
                 logger.info("Refused MOVE %r -> %r: managed meeting "
                             "resources cannot be moved", path, to_path)
                 return self._meeting_write_refusal()
+            if (self._venue.item_is_protected(item) or
+                    self._venue.destination_is_protected(to_path)):
+                logger.info("Refused MOVE %r -> %r: venue reservation "
+                            "resources cannot be moved", path, to_path)
+                return self._venue_write_refusal()
             if isinstance(item, storage.BaseCollection):
                 # TODO: support moving collections
                 return httputils.METHOD_NOT_ALLOWED
@@ -113,6 +120,16 @@ class ApplicationPartMove(ApplicationBase):
                     client.CONFLICT, "%s:no-uid-conflict" % (
                         "C" if collection_tag == "VCALENDAR" else "CR"))
             to_href = posixpath.basename(pathutils.strip_path(to_path))
+            venue_preview = None
+            if (self._venue.room_for_path(path) is not None or
+                    self._venue.room_for_path(to_path) is not None):
+                try:
+                    venue_preview = self._venue.preview_move(
+                        path, to_path, item)
+                except VenueError as e:
+                    logger.info("Refused venue MOVE %r -> %r: %s",
+                                path, to_path, e)
+                    return self._venue_caldav_error(e)
             try:
                 self._storage.move(item, to_collection, to_href)
             except ValueError as e:
@@ -132,5 +149,24 @@ class ApplicationPartMove(ApplicationBase):
                     logger.warning(
                         "Bad MOVE request on %r: %s", path, e, exc_info=True)
                     return httputils.BAD_REQUEST
+            if venue_preview is not None:
+                try:
+                    self._venue.commit_maintenance_change()
+                except VenueError as venue_error:
+                    logger.error(
+                        "Venue rearrangement failed after MOVE %r -> %r; "
+                        "moving maintenance entry back", path, to_path,
+                        exc_info=True)
+                    try:
+                        moved_item = next(iter(
+                            self._storage.discover(to_path)), None)
+                        if isinstance(moved_item, Item) and \
+                                item.collection is not None and item.href:
+                            self._storage.move(
+                                moved_item, item.collection, item.href)
+                    except Exception:
+                        logger.error("Failed to roll back venue MOVE %r -> %r",
+                                     path, to_path, exc_info=True)
+                    return self._venue_caldav_error(venue_error)
             self._reminders.sync_after_change(path, to_path)
             return client.NO_CONTENT if to_item else client.CREATED, {}, None, None

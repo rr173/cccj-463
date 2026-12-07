@@ -56,6 +56,7 @@ from radicale.app.proppatch import ApplicationPartProppatch
 from radicale.app.put import ApplicationPartPut
 from radicale.app.reminders import ApplicationPartReminders
 from radicale.app.report import ApplicationPartReport
+from radicale.app.venue import ApplicationPartVenue
 from radicale.auth import AuthContext
 from radicale.federation import FederationManager
 from radicale.log import logger
@@ -73,7 +74,7 @@ class Application(ApplicationPartDelete, ApplicationPartHead,
                   ApplicationPartProppatch, ApplicationPartPost,
                   ApplicationPartPut, ApplicationPartReport,
                   ApplicationPartFederation, ApplicationPartMeetings,
-                  ApplicationPartReminders,
+                  ApplicationPartReminders, ApplicationPartVenue,
                   ApplicationBase):
     """WSGI application."""
 
@@ -444,6 +445,8 @@ class Application(ApplicationPartDelete, ApplicationPartHead,
             function = self.handle_federation
         elif self._meetings.match(path):
             function = self.handle_meetings
+        elif self._venue.match(path):
+            function = self.handle_venue
         elif self._reminders.match(path):
             function = self.handle_reminders
         else:

@@ -38,6 +38,7 @@ from radicale import (httputils, pathutils, rights, storage, types, utils,
 from radicale.app.base import Access, ApplicationBase
 from radicale.hook import HookNotificationItem, HookNotificationItemTypes
 from radicale.log import logger
+from radicale.venue import VenueError
 
 MIMETYPE_TAGS: Mapping[str, str] = {value: key for key, value in
                                     xmlutils.MIMETYPES.items()}
@@ -196,6 +197,14 @@ class ApplicationPartPut(ApplicationBase):
             logger.info("Refused PUT on %r: meeting resources are managed "
                         "through the meeting endpoint", path)
             return self._meeting_write_refusal()
+        if (self._venue.room_for_path(path) is not None and
+                self._venue.content_has_booking_marker(content or "")):
+            logger.info("Refused PUT on %r: it contains a venue reservation "
+                        "marker", path)
+            return self._venue_write_refusal()
+        if self._venue.is_venue_calendar_path(path):
+            logger.info("Refused PUT replacing venue calendar %r", path)
+            return self._venue_write_refusal()
         # Prepare before locking
         content_type = environ.get("CONTENT_TYPE", "").split(";",
                                                              maxsplit=1)[0]
@@ -225,6 +234,10 @@ class ApplicationPartPut(ApplicationBase):
                 logger.info("Refused PUT on protected meeting resource %r",
                             path)
                 return self._meeting_write_refusal()
+            if item is not None and self._venue.item_is_protected(item):
+                logger.info("Refused PUT on protected venue resource %r",
+                            path)
+                return self._venue_write_refusal()
             parent_item = next(iter(
                 self._storage.discover(access.parent_path)), None)
             if not isinstance(parent_item, storage.BaseCollection):
@@ -344,9 +357,36 @@ class ApplicationPartPut(ApplicationBase):
                         client.CONFLICT, "%s:no-uid-conflict" % (
                             "C" if tag == "VCALENDAR" else "CR"))
 
+                venue_preview = None
+                if self._venue.room_for_path(path) is not None:
+                    try:
+                        venue_preview = self._venue.preview_put(
+                            path, prepared_item)
+                    except VenueError as e:
+                        logger.info("Refused venue PUT %r: %s", path, e)
+                        return self._venue_caldav_error(e)
+
                 href = posixpath.basename(pathutils.strip_path(path))
                 try:
                     uploaded_item, replaced_item = parent_item.upload(href, prepared_item)
+                    if venue_preview is not None:
+                        try:
+                            self._venue.commit_maintenance_change()
+                        except VenueError as venue_error:
+                            logger.error(
+                                "Venue rearrangement failed after PUT %r; "
+                                "rolling maintenance entry back", path,
+                                exc_info=True)
+                            try:
+                                if replaced_item is not None:
+                                    parent_item.upload(href, replaced_item)
+                                else:
+                                    parent_item.delete(href)
+                            except Exception:
+                                logger.error(
+                                    "Failed to roll back venue PUT %r", path,
+                                    exc_info=True)
+                            return self._venue_caldav_error(venue_error)
                     etag = uploaded_item.etag
                     hook_notification_item = HookNotificationItem(
                         notification_item_type=HookNotificationItemTypes.UPSERT,

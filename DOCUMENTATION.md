@@ -1709,6 +1709,55 @@ attendance/version rules and a reproducible HTTP acceptance script.
 
 Default: no meeting calendars configured.
 
+#### [venue]
+
+Theatre rehearsal-room booking and maintenance coordination.  The option
+`rooms` is a JSON object mapping stable room IDs to dedicated existing local
+`multifilesystem` `VCALENDAR` collection paths, one calendar per room.
+Authenticated local users submit a topic, a mutually non-overlapping set of
+future UTC slots and an ordered list of acceptable room IDs through
+`/.venue/reservations`.  The whole slot group is assigned to the first
+preferred room that fits all slots against maintenance entries and other
+bookings; existing bookings are not moved during ordinary creation.
+
+Stage staff manage maintenance entries with ordinary CalDAV single-item
+`PUT`, `MOVE` and `DELETE` requests and the existing calendar write rights.
+Maintenance intervals may overlap and use half-open `[start, end)` UTC
+ranges.  After a maintenance change, the server replans all active
+reservations with unfinished slots: bookings whose first slot has started
+stay in their current room; other bookings may move only to rooms in their
+original preference list.  The optimizer first minimizes the number of
+moved bookings and then resolves ties by acceptance order and the lexicographic
+vector of assigned-room preference ranks.  If no complete plan exists, the
+maintenance change is rejected before it is stored.
+
+Booking slots are service-managed `VEVENT` resources in the current room
+calendar and are protected from direct CalDAV modification, movement or
+deletion; venue calendar collections also cannot be replaced or deleted.
+Clients observe moves and cancellations through standard CalDAV
+`sync-collection` deltas.  Booking state and calendar copies use a
+write-ahead journal, and startup reconciliation recovers arrangements after
+interruption.
+
+Example:
+
+```ini
+[venue]
+rooms = {
+  "rehearsal-a": "venue/room-a",
+  "rehearsal-b": "venue/room-b",
+  "rehearsal-c": "venue/room-c"
+}
+state_folder = /var/lib/radicale/venue-state
+```
+
+See [Theatre venue booking](docs/venue.md) for the full HTTP API, rights
+example, CalDAV maintenance workflow, rearrangement policy and the
+reproducible HTTP acceptance script
+`examples/venue/run_http_cases.py`.
+
+Default: no venue rooms configured.
+
 #### [reminders]
 
 Server-side reminder lists for configured local accounts.  The option
