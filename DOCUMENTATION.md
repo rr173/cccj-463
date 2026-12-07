@@ -1709,6 +1709,49 @@ attendance/version rules and a reproducible HTTP acceptance script.
 
 Default: no meeting calendars configured.
 
+#### [reminders]
+
+Server-side reminder lists for configured local accounts.  The option
+`calendars` is a JSON object that maps every participating account to an
+existing local `multifilesystem` `VCALENDAR` collection path.  Radicale
+scans that calendar for `VEVENT`s carrying a single `DISPLAY` `VALARM`
+with a trigger relative to `DTSTART` and turns their occurrences into a
+shared, server-side reminder list that all devices of the account poll
+and update through an authenticated HTTP endpoint.
+
+Example:
+
+```ini
+[reminders]
+calendars = {
+  "alice": "alice/calendar",
+  "bob": "bob/calendar"
+}
+state_folder = /var/lib/radicale/reminders
+```
+
+The account names must match the login names produced by the configured
+authentication backend.  Calendar paths are logical Radicale collection
+paths (the same values used by the storage and rights backends).  Every
+account needs its own calendar; a calendar shared by several accounts is
+ignored with a warning.  Accounts not listed here have no reminder list.
+
+Supported reminder sources are single events with UTC times and bounded
+daily/weekly recurrences (`COUNT` up to 366), including `EXDATE` and
+single `RECURRENCE-ID` reschedules and cancellations.  All other calendar
+content keeps working through CalDAV but produces no reminders.
+
+The processing state (pending, acknowledged, snoozed) is persisted per
+account and reconciled with the calendar content after every calendar
+write and before every reminder request, so it survives restarts and is
+never applied to a restarted reminder lifecycle.
+
+See [Server-side reminder lists](docs/reminders.md) for the supported
+scope, the HTTP interface, the lifecycle rules and a reproducible HTTP
+acceptance script.
+
+Default: no reminder calendars configured.
+
 #### [web]
 
 ##### type

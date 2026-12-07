@@ -132,4 +132,5 @@ class ApplicationPartMove(ApplicationBase):
                     logger.warning(
                         "Bad MOVE request on %r: %s", path, e, exc_info=True)
                     return httputils.BAD_REQUEST
+            self._reminders.sync_after_change(path, to_path)
             return client.NO_CONTENT if to_item else client.CREATED, {}, None, None

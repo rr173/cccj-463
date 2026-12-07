@@ -376,8 +376,10 @@ class ApplicationPartPut(ApplicationBase):
                         return httputils.BAD_REQUEST
                 if (item and item.uid == prepared_item.uid):
                     logger.debug("PUT request updated existing item %r", path)
+                    self._reminders.sync_after_change(path)
                     headers = {"ETag": etag}
                     return client.NO_CONTENT, headers, None, None
 
+            self._reminders.sync_after_change(path)
             headers = {"ETag": etag}
             return client.CREATED, headers, None, None

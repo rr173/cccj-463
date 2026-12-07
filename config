@@ -442,3 +442,23 @@ calendars = []
 # Folder for persisted meeting state and recovery journals.
 # Default: <storage.filesystem_folder>/.Radicale.meetings
 #state_folder =
+
+
+[reminders]
+
+# Server-side reminder lists.  The value is a JSON object mapping every
+# participating account to an existing local VCALENDAR collection path that
+# is scanned for VEVENTs with a single DISPLAY VALARM relative to DTSTART.
+# Accounts not listed here have no reminder list.  Every account needs its
+# own calendar; a calendar shared by several accounts is ignored with a
+# warning.
+#
+#calendars = {
+#  "alice": "alice/calendar",
+#  "bob": "bob/calendar",
+#  "carol": "carol/calendar"
+#}
+#
+# Folder for persisted reminder processing state.
+# Default: <storage.filesystem_folder>/.Radicale.reminders
+#state_folder =

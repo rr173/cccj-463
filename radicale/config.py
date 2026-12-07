@@ -147,12 +147,11 @@ def json_str(value: Any) -> dict:
     return ret
 
 
-def meeting_calendars(value: Any) -> Dict[str, str]:
-    """Parse the account -> local calendar map for meeting invitations.
+def _account_calendar_map(value: Any, option: str) -> Dict[str, str]:
+    """Parse an account -> local calendar map.
 
     The value is a JSON object mapping configured account names to
-    existing local ``VCALENDAR`` collection paths.  Every account that
-    takes part in a meeting (as organizer or invitee) must be listed.
+    existing local ``VCALENDAR`` collection paths.
 
     """
     if not value:
@@ -161,34 +160,51 @@ def meeting_calendars(value: Any) -> Dict[str, str]:
         try:
             raw = json.loads(value)
         except json.JSONDecodeError as e:
-            raise ValueError("meetings.calendars must be a JSON object: %s" %
-                             e) from e
+            raise ValueError("%s must be a JSON object: %s" % (option, e)) \
+                from e
     else:
         raw = value
     if not isinstance(raw, dict):
-        raise ValueError("meetings.calendars must be a JSON object")
+        raise ValueError("%s must be a JSON object" % option)
     calendars: Dict[str, str] = {}
     for account, calendar in raw.items():
         if not isinstance(account, str) or not account.strip():
-            raise ValueError("meetings.calendars account must be a name")
+            raise ValueError("%s account must be a name" % option)
         account = account.strip()
         if not pathutils.is_safe_path_component(account):
-            raise ValueError(
-                "meetings.calendars account is unsafe: %r" % account)
+            raise ValueError("%s account is unsafe: %r" % (option, account))
         if account in calendars:
-            raise ValueError("Duplicate meetings.calendars account: %r" %
-                             account)
+            raise ValueError("Duplicate %s account: %r" % (option, account))
         if not isinstance(calendar, str) or not calendar.strip():
             raise ValueError(
-                "meetings.calendars path for %r must be a name" % account)
+                "%s path for %r must be a name" % (option, account))
         path = pathutils.sanitize_path(calendar.strip())
         key = pathutils.strip_path(path)
         if not key or "/" not in key:
             raise ValueError(
-                "meetings.calendars path for %r must be a collection path "
-                "below a principal: %r" % (account, calendar))
+                "%s path for %r must be a collection path "
+                "below a principal: %r" % (option, account, calendar))
         calendars[account] = key
     return calendars
+
+
+def meeting_calendars(value: Any) -> Dict[str, str]:
+    """Parse the account -> local calendar map for meeting invitations.
+
+    Every account that takes part in a meeting (as organizer or invitee)
+    must be listed.
+
+    """
+    return _account_calendar_map(value, "meetings.calendars")
+
+
+def reminder_calendars(value: Any) -> Dict[str, str]:
+    """Parse the account -> local calendar map for reminder lists.
+
+    Every account that gets a server-side reminder list must be listed.
+
+    """
+    return _account_calendar_map(value, "reminders.calendars")
 
 
 def federation_calendars(value: Any) -> List[dict]:
@@ -817,6 +833,17 @@ This is an automated message. Please do not reply.""",
             "value": "",
             "help": "folder for persisted meeting state and journals "
                     "(empty: <storage.filesystem_folder>/.Radicale.meetings)",
+            "type": filepath})])),
+    ("reminders", OrderedDict([
+        ("calendars", {
+            "value": "",
+            "help": "JSON object mapping accounts to existing local "
+                    "VCALENDAR collection paths scanned for reminders",
+            "type": reminder_calendars}),
+        ("state_folder", {
+            "value": "",
+            "help": "folder for persisted reminder processing state "
+                    "(empty: <storage.filesystem_folder>/.Radicale.reminders)",
             "type": filepath})])),
     ])
 

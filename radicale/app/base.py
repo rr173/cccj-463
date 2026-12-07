@@ -26,6 +26,7 @@ from radicale import (auth, config, hook, httputils, pathutils, rights,
                       storage, types, utils, web, xmlutils)
 from radicale.log import logger
 from radicale.meetings import MeetingManager
+from radicale.reminders import ReminderManager
 
 # HACK: https://github.com/tiran/defusedxml/issues/54
 import defusedxml.ElementTree as DefusedET  # isort:skip
@@ -46,6 +47,7 @@ class ApplicationBase:
     _strict_preconditions: bool
     _hook: hook.BaseHook
     _meetings: MeetingManager
+    _reminders: ReminderManager
 
     def __init__(self, configuration: config.Configuration) -> None:
         self.configuration = configuration
@@ -59,6 +61,7 @@ class ApplicationBase:
         self._request_content_on_debug = configuration.get("logging", "request_content_on_debug")
         self._hook = hook.load(configuration)
         self._meetings = MeetingManager(configuration, self._storage)
+        self._reminders = ReminderManager(configuration, self._storage)
 
     def _read_xml_request_body(self, environ: types.WSGIEnviron
                                ) -> Optional[ET.Element]:
